@@ -36,6 +36,10 @@ export async function apiRequest<T>(
   return await response.json() as T;
 }
 
+// ==========================================
+// PRODUCTOS
+// ==========================================
+
 export interface ProductoAPI {
   id: number;
   name: string;
@@ -46,11 +50,9 @@ export interface ProductoAPI {
 
 export type ProductoRequest = Omit<ProductoAPI, 'id'>;
 
-// Consultar productos
 export const obtenerProductos = (token: string) =>
   apiRequest<ProductoAPI[]>('/api/productos', token);
 
-// Crear producto
 export const crearProducto = (
   producto: ProductoRequest,
   token: string
@@ -60,7 +62,6 @@ export const crearProducto = (
     body: JSON.stringify(producto)
   });
 
-// Actualizar producto
 export const actualizarProducto = (
   id: number,
   producto: ProductoRequest,
@@ -71,7 +72,6 @@ export const actualizarProducto = (
     body: JSON.stringify(producto)
   });
 
-// Eliminar producto
 export const eliminarProducto = (
   id: number,
   token: string
@@ -80,7 +80,10 @@ export const eliminarProducto = (
     method: 'DELETE'
   });
 
-// Registrar mascota
+// ==========================================
+// MASCOTAS
+// ==========================================
+
 export const registrarMascotaEnAWS = (
   datosMascota: object,
   token: string
@@ -93,3 +96,71 @@ export const registrarMascotaEnAWS = (
       origen: 'FRONTEND_REACT'
     })
   });
+
+// ==========================================
+// COMPRAS Y PAGOS
+// ==========================================
+
+export type EstadoCompra =
+  | 'PENDIENTE'
+  | 'VALIDADA'
+  | 'PAGADA'
+  | 'RECHAZADA';
+
+export interface CompraItemRequest {
+  productoId: number;
+  cantidad: number;
+}
+
+export interface CompraRequest {
+  items: CompraItemRequest[];
+}
+
+export interface CompraDetalleResponse {
+  productoId: number;
+  nombreProducto: string;
+  cantidad: number;
+  precioUnitario: number;
+  subtotal: number;
+}
+
+export interface CompraResponse {
+  id: string;
+  clienteId: string;
+  total: number;
+  moneda: string;
+  estado: EstadoCompra;
+  motivoRechazo: string | null;
+  simulacion: boolean;
+  createdAt: string;
+  updatedAt: string;
+  items: CompraDetalleResponse[];
+}
+
+// Registrar una nueva compra
+export const crearCompra = (
+  compra: CompraRequest,
+  idempotencyKey: string,
+  token: string
+) =>
+  apiRequest<CompraResponse>('/api/compras', token, {
+    method: 'POST',
+    headers: {
+      'Idempotency-Key': idempotencyKey
+    },
+    body: JSON.stringify(compra)
+  });
+
+// Obtener historial del cliente autenticado
+export const obtenerHistorialCompras = (token: string) =>
+  apiRequest<CompraResponse[]>('/api/compras', token);
+
+// Consultar el estado de una compra
+export const obtenerCompra = (
+  id: string,
+  token: string
+) =>
+  apiRequest<CompraResponse>(
+    `/api/compras/${encodeURIComponent(id)}`,
+    token
+  );

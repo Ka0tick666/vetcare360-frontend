@@ -6,12 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "lint": "eslint .",
+    "lint": "oxlint src",
     "preview": "vite preview",
     "test": "vitest"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.118.0",
     "lucide-react": "^1.61.0",
     "oidc-client-ts": "^3.5.0",
     "react": "^19.2.8",

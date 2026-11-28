@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { 
   Shield, 
@@ -18,7 +18,8 @@ import {
   Receipt,
   FileCheck
 } from 'lucide-react';
-import { obtenerProductos, crearProducto, actualizarProducto, eliminarProducto } from './services/api';
+import type { CompraResponse, CompraRequest } from './services/api';
+import { crearCompra, obtenerHistorialCompras, obtenerProductos, crearProducto, actualizarProducto, eliminarProducto } from './services/api';
 
 export type UserRole = 'editor' | 'veterinario' | 'cliente';
 
@@ -96,7 +97,15 @@ export default function App() {
   const [mascotas] = useState<Mascota[]>([]);
   const [citas] = useState<Cita[]>([]);
   const [usuariosBD] = useState<UsuarioBD[]>([]);
-  const [boletas] = useState<Boleta[]>([]);
+  const [compras, setCompras] = useState<CompraResponse[]>([]);
+  const [comprando, setComprando] = useState(false);
+  const [errorCompra, setErrorCompra] = useState<string | null>(null);
+  const [errorHistorial, setErrorHistorial] = useState<string | null>(null);
+  const intento = useRef<{ id: string; request: CompraRequest } | null>(null);
+  const enviando = useRef(false);
+  const sujeto = auth.user?.profile.sub;
+  const sesion = useRef(sujeto);
+  sesion.current = sujeto;
 
   // Carrito y boletas
   const [carrito, setCarrito] = useState<CartItem[]>([]);
@@ -129,7 +138,6 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     setProductos([]);
-    setCarrito([]);
     setBoletaActual(null);
     setShowCarritoModal(false);
     setEditingProduct(null);
@@ -146,6 +154,42 @@ export default function App() {
     });
     return () => { cancelled = true; };
   }, [user, token]);
+
+  useEffect(() => {
+    setCarrito([]);
+    setCompras([]);
+    setErrorCompra(null);
+    setErrorHistorial(null);
+    intento.current = null;
+    enviando.current = false;
+    setComprando(false);
+    setActiveTab('productos');
+  }, [sujeto]);
+
+  useEffect(() => {
+    if (user?.role !== 'cliente' || !token) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = async () => {
+      try {
+        const data = await obtenerHistorialCompras(token);
+        if (!cancelled) {
+          setCompras(data);
+          setErrorHistorial(null);
+          if (data.some(c => c.estado === 'PAGADA')) {
+            const catalogo = await obtenerProductos(token);
+            if (!cancelled) setProductos(catalogo);
+          }
+        }
+      } catch (error) {
+        if (!cancelled) setErrorHistorial(String(error));
+      } finally {
+        if (!cancelled) timer = setTimeout(refresh, 5000);
+      }
+    };
+    void refresh();
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [user?.role, sujeto, token, activeTab]);
 
   const showNotification = (msg: string) => {
     setSuccessMessage(msg);
@@ -164,6 +208,7 @@ export default function App() {
 
   // --- CARRITO Y COMPRAS ---
   const handleAddToCart = (p: Producto) => {
+    if (intento.current || enviando.current) return;
     if (p.stock <= 0) {
       alert('Producto agotado');
       return;
@@ -185,6 +230,7 @@ export default function App() {
   };
 
   const handleUpdateCartQuantity = (prodId: number, delta: number) => {
+    if (intento.current || enviando.current) return;
     setCarrito(prev => {
       return prev.map(item => {
         if (item.producto.id === prodId) {
@@ -201,11 +247,33 @@ export default function App() {
   };
 
   const handleRemoveFromCart = (prodId: number) => {
+    if (intento.current || enviando.current) return;
     setCarrito(prev => prev.filter(item => item.producto.id !== prodId));
   };
 
-  const handleCheckout = () => {
-    alert('Compras pendientes de integración con el backend y Kafka.');
+  const handleCheckout = async () => {
+    if (user?.role !== 'cliente' || !token || !carrito.length || enviando.current) return;
+    const owner = sujeto;
+    enviando.current = true;
+    setComprando(true);
+    setErrorCompra(null);
+    try {
+      if (!intento.current) {
+        intento.current = { id: crypto.randomUUID(), request: { items: carrito.map(i => ({ productoId: i.producto.id, cantidad: i.cantidad })) } };
+      }
+      const compra = await crearCompra(intento.current.request, intento.current.id, token);
+      if (sesion.current !== owner) return;
+      setCompras(prev => [compra, ...prev.filter(c => c.id !== compra.id)]);
+      intento.current = null;
+      setCarrito([]);
+      setShowCarritoModal(false);
+      setActiveTab('boletas');
+      showNotification('Compra registrada. Consulta su estado en Mis compras.');
+    } catch (error) {
+      if (sesion.current === owner) setErrorCompra(`${String(error)}. Reintenta la misma compra para evitar duplicados.`);
+    } finally {
+      if (sesion.current === owner) { enviando.current = false; setComprando(false); }
+    }
   };
 
   const handleAddMascota = (e: React.FormEvent) => {
@@ -367,7 +435,7 @@ export default function App() {
               activeTab === 'boletas' ? 'border-emerald-500 text-emerald-400 bg-emerald-500/5' : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Receipt className="w-4 h-4" /> Mis Boletas
+            <Receipt className="w-4 h-4" /> Mis compras
           </button>
         )}
 
@@ -385,7 +453,7 @@ export default function App() {
 
       <main className="flex-1 p-6 max-w-7xl w-full mx-auto">
         {errorMessage && <p role="alert" className="mb-4 p-4 text-red-400 bg-red-500/10 rounded-xl">{errorMessage}</p>}
-        {activeTab !== 'productos' && <p className="mb-4 text-amber-400">Módulo pendiente de integración con el backend. Datos aún no disponibles.</p>}
+        {activeTab !== 'productos' && activeTab !== 'boletas' && <p className="mb-4 text-amber-400">Módulo pendiente de integración con el backend. Datos aún no disponibles.</p>}
         {successMessage && (
           <div className="mb-4 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-3 text-emerald-400">
             <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
@@ -526,7 +594,7 @@ export default function App() {
                             {user.role === 'cliente' ? (
                               <button
                                 onClick={() => handleAddToCart(p)}
-                                disabled={p.stock === 0}
+                                disabled={p.stock === 0 || comprando || !!errorCompra}
                                 className="bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white px-2.5 py-1 text-xs font-semibold rounded-lg flex items-center gap-1 border border-emerald-500/30 disabled:opacity-50"
                               >
                                 <ShoppingCart className="w-3.5 h-3.5" /> Agregar al Carrito
@@ -561,36 +629,22 @@ export default function App() {
             {/* VISTA 4: MIS BOLETAS */}
             {activeTab === 'boletas' && user.role === 'cliente' && (
               <div className="space-y-4">
-                {boletas.length === 0 ? (
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center text-slate-400">
-                    <Receipt className="w-12 h-12 mx-auto mb-2 text-slate-600" />
-                    <p className="text-sm font-semibold">Historial pendiente de integración.</p>
-                  </div>
-                ) : (
-                  boletas.map((b) => (
-                    <div key={b.id} className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <FileCheck className="w-4 h-4 text-emerald-400" />
-                          <span className="font-mono font-bold text-white text-sm">{b.id}</span>
-                          <span className="text-xs text-slate-500">({b.fecha})</span>
-                        </div>
-                        <p className="text-xs text-slate-400">
-                          {b.items.map(i => `${i.cantidad}x ${i.nombre}`).join(', ')}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <span className="text-lg font-bold text-emerald-400">${b.total.toLocaleString('es-CL')}</span>
-                        <button
-                          onClick={() => setBoletaActual(b)}
-                          className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700"
-                        >
-                          Ver Boleta
-                        </button>
-                      </div>
+                {errorHistorial && <p role="alert" className="text-red-400">No se pudo actualizar el historial: {errorHistorial}</p>}
+                <p className="text-xs text-slate-400">Actualización automática cada 5 segundos. Pagos simulados.</p>
+                {compras.length === 0 && !errorHistorial && <p className="text-slate-400">No hay compras registradas o el historial está cargando.</p>}
+                {compras.map(c => (
+                  <div key={c.id} className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <span className="font-mono text-xs">{c.id}</span>
+                      <span className={c.estado === 'PAGADA' ? 'text-emerald-400' : c.estado === 'RECHAZADA' ? 'text-red-400' : 'text-amber-400'}>{c.estado}</span>
                     </div>
-                  ))
-                )}
+                    <p className="text-xs text-slate-400">{new Date(c.createdAt).toLocaleString('es-CL')}</p>
+                    <p>{c.items.map(i => `${i.cantidad}x ${i.nombreProducto}`).join(', ')}</p>
+                    {c.motivoRechazo && <p className="text-red-400">{c.motivoRechazo}</p>}
+                    <p className="font-bold">Total: ${c.total.toLocaleString('es-CL')}</p>
+                    {c.estado === 'PAGADA' && <button className="text-emerald-400 flex gap-2" onClick={() => setBoletaActual({ id: c.id, fecha: new Date(c.updatedAt).toLocaleString('es-CL'), cliente: user.email, total: c.total, items: c.items.map(i => ({ nombre: i.nombreProducto, cantidad: i.cantidad, precioUnitario: i.precioUnitario, subtotal: i.subtotal })) })}><FileCheck className="w-4 h-4" /> Ver comprobante simulado</button>}
+                  </div>
+                ))}
               </div>
             )}
 
@@ -853,6 +907,7 @@ export default function App() {
                       <div className="flex items-center bg-slate-800 border border-slate-700 rounded-lg">
                         <button
                           onClick={() => handleUpdateCartQuantity(item.producto.id, -1)}
+                          disabled={comprando || !!errorCompra}
                           className="px-2 py-1 text-slate-300 hover:text-white font-bold"
                         >
                           -
@@ -860,6 +915,7 @@ export default function App() {
                         <span className="px-2 text-xs font-semibold text-white">{item.cantidad}</span>
                         <button
                           onClick={() => handleUpdateCartQuantity(item.producto.id, 1)}
+                          disabled={comprando || !!errorCompra}
                           className="px-2 py-1 text-slate-300 hover:text-white font-bold"
                         >
                           +
@@ -867,6 +923,7 @@ export default function App() {
                       </div>
                       <button
                         onClick={() => handleRemoveFromCart(item.producto.id)}
+                          disabled={comprando || !!errorCompra}
                         className="p-1.5 text-slate-400 hover:text-red-400"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -883,11 +940,13 @@ export default function App() {
                   <span className="text-slate-300 font-medium">Total:</span>
                   <span className="text-xl font-bold text-emerald-400">${totalCarrito.toLocaleString('es-CL')}</span>
                 </div>
+                {errorCompra && <p role="alert" className="text-red-400 text-sm mb-3">{errorCompra}</p>}
                 <button
+                  disabled={comprando}
                   onClick={handleCheckout}
                   className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 rounded-xl text-sm font-bold shadow-lg transition-colors"
                 >
-                  Compra pendiente de integración
+                  {comprando ? 'Enviando...' : errorCompra ? 'Reintentar compra' : 'Confirmar compra simulada'}
                 </button>
               </div>
             )}
@@ -902,7 +961,7 @@ export default function App() {
             <div className="flex justify-between items-start mb-4 border-b border-slate-800 pb-3">
               <div>
                 <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <Receipt className="w-5 h-5 text-emerald-400" /> Boleta de Venta
+                  <Receipt className="w-5 h-5 text-emerald-400" /> Comprobante simulado (no tributario)
                 </h3>
                 <p className="text-xs text-slate-400 font-mono mt-0.5">{boletaActual.id}</p>
               </div>
