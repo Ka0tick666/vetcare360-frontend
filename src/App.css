@@ -1,0 +1,29 @@
+ .vet-shell { display:grid; grid-template-columns: 240px minmax(0,1fr); grid-template-rows: auto 1fr; min-height:100vh; background:#f5f8f7; }
+.vet-header { grid-column:1/-1; flex-wrap:wrap; gap:16px; background:white; }
+.vet-nav { flex-direction:column; padding:24px 14px; gap:8px; border-right:1px solid #e2e8f0; border-bottom:0; align-items:stretch; }
+.vet-nav button { border:0; border-radius:10px; text-align:left; white-space:normal; }
+.vet-nav button[class*="border-emerald"], .vet-nav button[class*="border-purple"] { background:#e0f2ed; color:#115e59; }
+.vet-main { min-width:0; padding:32px; }
+.vet-intro { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:28px; margin-bottom:24px; border:1px solid #cde5de; border-radius:18px; background:linear-gradient(110deg,#e5f5ef,#f8fcfa); }
+.vet-eyebrow { font-size:11px; letter-spacing:.13em; font-weight:700; color:#176b60; margin-bottom:10px; }
+.vet-intro h2 { font-size:clamp(22px,3vw,32px); font-weight:700; letter-spacing:-.035em; color:#173b38; }
+.vet-intro p:last-child { font-size:14px; color:#526b65; margin-top:8px; }
+.vet-intro-icon { width:64px; height:64px; color:#70aa9a; flex-shrink:0; stroke-width:1.3; }
+.vet-catalog { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:18px; }
+.vet-product { background:white; border:1px solid #dce7e3; border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:12px; box-shadow:0 3px 12px #163b3206; }
+.vet-product-top { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.vet-product-icon { display:grid; place-items:center; width:48px; height:48px; border-radius:12px; background:#e6f4ee; color:#13786c; }
+.vet-stock { font-size:12px; font-weight:600; color:#176b60; background:#e6f4ee; padding:5px 10px; border-radius:20px; }
+.vet-stock-out { background:#fef2f2; color:#b91c1c; }
+.vet-product h3 { font-size:17px; font-weight:700; color:#193b37; overflow-wrap:anywhere; }
+.vet-description { font-size:14px; color:#52645f; flex:1; overflow-wrap:anywhere; }
+.vet-product-bottom { display:flex; flex-direction:column; gap:12px; padding-top:12px; border-top:1px solid #edf1ef; }
+.vet-product-bottom strong { font-size:23px; color:#134e4a; }
+.vet-buy { display:flex; align-items:center; justify-content:center; gap:8px; background:#0f766e; color:white; padding:11px; border-radius:9px; font-size:13px; font-weight:600; }
+.vet-buy:hover:not(:disabled) { background:#115e59; } .vet-buy:disabled { opacity:.5; }
+.vet-login { background:radial-gradient(ellipse at 15% 15%,#d5eee4,transparent 60%),#f5f8f7; }
+.vet-login-card { box-shadow:0 20px 60px #214d3c12; }
+.vet-overlay { overflow-y:auto; } .vet-overlay > div { max-height:90vh; overflow-y:auto; }
+.vet-main table { min-width:620px; } .vet-main th { letter-spacing:.04em; font-weight:600; }
+@media(max-width:800px) { .vet-shell { display:flex; flex-direction:column; } .vet-nav { flex-direction:row; overflow-x:auto; padding:10px 14px; border-right:0; border-bottom:1px solid #e2e8f0; } .vet-nav button { flex-shrink:0; } .vet-main { padding:16px; } .vet-header { padding:14px; } .vet-intro { padding:20px; } .vet-intro-icon { width:40px;height:40px; } }
+@media(max-width:480px) { .vet-main > div.flex { flex-wrap:wrap; gap:12px; } .vet-header > div { flex-wrap:wrap; } .vet-intro-icon { display:none; } }
