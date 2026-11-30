@@ -1,4 +1,6 @@
 import './App.css';
+import Perfil from './Perfil';
+import GestionClinica from './GestionClinica';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { 
@@ -17,7 +19,7 @@ import {
   Users,
   X,
   Receipt,
-  FileCheck
+  FileCheck, UserRound
 } from 'lucide-react';
 import type { CompraResponse, CompraRequest } from './services/api';
 import { crearCompra, obtenerHistorialCompras, obtenerProductos, crearProducto, actualizarProducto, eliminarProducto } from './services/api';
@@ -36,31 +38,6 @@ interface Producto {
   description: string;
   price: number;
   stock: number;
-}
-
-interface Mascota {
-  id: number;
-  nombre: string;
-  especie: string;
-  raza: string;
-  edad: number;
-  propietario: string;
-}
-
-interface Cita {
-  id: number;
-  mascota: string;
-  propietario: string;
-  fecha: string;
-  hora: string;
-  motivo: string;
-}
-
-interface UsuarioBD {
-  id: number;
-  nombre: string;
-  email: string;
-  rol: string;
 }
 
 interface CartItem {
@@ -91,13 +68,10 @@ export default function App() {
   }, [auth.isAuthenticated, auth.user]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'mascotas' | 'citas' | 'productos' | 'usuarios' | 'boletas'>('productos');
+  const [activeTab, setActiveTab] = useState<'mascotas' | 'citas' | 'productos' | 'usuarios' | 'boletas' | 'perfil'>('productos');
 
   // Listas de datos
   const [productos, setProductos] = useState<Producto[]>([]);
-  const [mascotas] = useState<Mascota[]>([]);
-  const [citas] = useState<Cita[]>([]);
-  const [usuariosBD] = useState<UsuarioBD[]>([]);
   const [compras, setCompras] = useState<CompraResponse[]>([]);
   const [comprando, setComprando] = useState(false);
   const [errorCompra, setErrorCompra] = useState<string | null>(null);
@@ -105,6 +79,7 @@ export default function App() {
   const intento = useRef<{ id: string; request: CompraRequest } | null>(null);
   const enviando = useRef(false);
   const sujeto = auth.user?.profile.sub;
+  const [nombrePerfil, setNombrePerfil] = useState<{ sujeto: string | undefined; nombre: string } | null>(null);
   const sesion = useRef(sujeto);
   sesion.current = sujeto;
 
@@ -118,13 +93,6 @@ export default function App() {
 
   // Modales
   const [showModal, setShowModal] = useState(false);
-
-  // Formulario Mascotas
-  const [mNombre, setMNombre] = useState('');
-  const [mEspecie, setMEspecie] = useState('');
-  const [mRaza, setMRaza] = useState('');
-  const [mEdad, setMEdad] = useState('');
-  const [mPropietario, setMPropietario] = useState('');
 
   // Formulario Productos
   const [newName, setNewName] = useState('');
@@ -277,15 +245,6 @@ export default function App() {
     }
   };
 
-  const handleAddMascota = (e: React.FormEvent) => {
-    e.preventDefault();
-    alert('Registro de mascotas pendiente de integración.');
-  };
-
-  const handleDeleteMascota = (_id: number) => {
-    alert('Eliminación de mascotas pendiente de integración.');
-  };
-
   const handleSaveEditProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProduct || !user || user.role === 'cliente') return;
@@ -340,17 +299,9 @@ export default function App() {
           {auth.isAuthenticated ? (
             <><p className="text-red-700 mb-4">Cuenta sin rol autorizado o sesión expirada.</p><button onClick={handleLogout} className="w-full bg-slate-100 text-slate-900 py-3 rounded-lg">Cerrar sesión</button></>
           ) : (
-            <button onClick={handleLogin} className="w-full bg-teal-700 hover:bg-teal-800 text-white py-3 rounded-lg">Iniciar sesión con Cognito</button>
+            <button onClick={handleLogin} className="w-full bg-teal-700 hover:bg-teal-800 text-white py-3 rounded-lg">Iniciar sesión</button>
           )}
 
-          <div className="mt-8 pt-6 border-t border-slate-200 text-xs text-slate-600">
-            <p className="font-semibold text-slate-700 mb-2">Cuentas disponibles:</p>
-            <ul className="space-y-1 font-mono text-[11px]">
-              <li><strong className="text-purple-700">Admin:</strong> admin@test.com</li>
-              <li><strong className="text-blue-700">Veterinario:</strong> veterinario@test.com</li>
-              <li><strong className="text-teal-700">Cliente:</strong> cliente@test.com</li>
-            </ul>
-          </div>
         </div>
       </div>
     );
@@ -389,7 +340,7 @@ export default function App() {
           )}
 
           <div className="text-right hidden sm:block">
-            <p className="text-sm font-medium text-slate-900">{user.nombre}</p>
+            <p className="text-sm font-medium text-slate-900">{nombrePerfil?.sujeto === sujeto ? nombrePerfil?.nombre || user.nombre : user.nombre}</p>
             <span className="inline-block px-2 py-0.5 text-[10px] font-bold rounded-full uppercase bg-emerald-500/20 text-teal-800 border border-emerald-500/30">
               Rol: {user.role === 'editor' ? 'Admin' : user.role}
             </span>
@@ -450,11 +401,13 @@ export default function App() {
             <Users className="w-4 h-4" /> Cuentas Registradas (Admin)
           </button>
         )}
+        <button onClick={() => setActiveTab('perfil')} className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 ${activeTab === 'perfil' ? 'border-emerald-500 text-teal-700' : 'border-transparent text-slate-600'}`}>
+          <UserRound className="w-4 h-4" /> Mi perfil
+        </button>
       </nav>
 
       <main className="vet-main flex-1 p-6 max-w-7xl w-full mx-auto">
         {errorMessage && <p role="alert" className="mb-4 p-4 text-red-700 bg-red-500/10 rounded-xl">{errorMessage}</p>}
-        {activeTab !== 'productos' && activeTab !== 'boletas' && <p className="mb-4 text-amber-800">Módulo pendiente de integración con el backend. Datos aún no disponibles.</p>}
         {successMessage && (
           <div className="mb-4 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-3 text-teal-700">
             <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
@@ -470,13 +423,12 @@ export default function App() {
             </p>
           </div>
 
-          {user.role !== 'cliente' && activeTab !== 'citas' && activeTab !== 'usuarios' && (
+          {user.role !== 'cliente' && activeTab === 'productos' && (
             <button 
               onClick={() => setShowModal(true)}
               className="flex items-center gap-1.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold px-3 py-2 rounded-lg transition-colors"
             >
               <Plus className="w-4 h-4" /> 
-              {activeTab === 'mascotas' && 'Registrar Mascota'}
               {activeTab === 'productos' && 'Nuevo Producto'}
             </button>
           )}
@@ -484,7 +436,7 @@ export default function App() {
 
         <section className="vet-intro">
           <div><p className="vet-eyebrow">VETCARE 360 / {user.role === 'cliente' ? 'MI ESPACIO' : 'GESTIÓN CLÍNICA'}</p>
-          <h2>{activeTab === 'productos' ? (user.role === 'cliente' ? 'Todo para tu mascota' : 'Inventario de productos') : activeTab === 'boletas' ? 'Mis compras' : activeTab === 'mascotas' ? 'Mascotas' : activeTab === 'citas' ? 'Citas médicas' : 'Usuarios'}</h2>
+          <h2>{activeTab === 'productos' ? (user.role === 'cliente' ? 'Todo para tu mascota' : 'Inventario de productos') : activeTab === 'boletas' ? 'Mis compras' : activeTab === 'mascotas' ? 'Mascotas' : activeTab === 'citas' ? 'Citas médicas' : activeTab === 'perfil' ? 'Mi perfil' : 'Usuarios'}</h2>
           <p>{activeTab === 'productos' ? (user.role === 'cliente' ? 'Encuentra productos para el cuidado y bienestar de tu mascota.' : 'Administra el catálogo, los precios y las existencias.') : 'Consulta la información disponible en tu cuenta.'}</p></div>
           <PawPrint aria-hidden="true" className="vet-intro-icon" />
         </section>
@@ -496,77 +448,11 @@ export default function App() {
           </div>
         ) : (
           <>
-            {/* VISTA 1: MASCOTAS */}
-            {activeTab === 'mascotas' && (
-              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto shadow-sm">
-                <table className="w-full text-left text-sm text-slate-700">
-                  <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
-                    <tr>
-                      <th className="p-4">ID</th>
-                      <th className="p-4">Nombre</th>
-                      <th className="p-4">Especie</th>
-                      <th className="p-4">Raza</th>
-                      <th className="p-4">Edad</th>
-                      <th className="p-4">Propietario</th>
-                      {user.role !== 'cliente' && <th className="p-4 text-right">Acciones</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {mascotas.map((m) => (
-                      <tr key={m.id} className="hover:bg-teal-50/40">
-                        <td className="p-4 font-mono text-xs text-slate-500">#{m.id}</td>
-                        <td className="p-4 font-bold text-slate-900 capitalize">{m.nombre}</td>
-                        <td className="p-4">{m.especie}</td>
-                        <td className="p-4 text-slate-600">{m.raza}</td>
-                        <td className="p-4">{m.edad} años</td>
-                        <td className="p-4 text-teal-700 font-medium">{m.propietario}</td>
-                        {user.role !== 'cliente' && (
-                          <td className="p-4 text-right">
-                            <button 
-                              onClick={() => handleDeleteMascota(m.id)}
-                              className="p-1.5 bg-slate-50 hover:bg-red-600/20 text-slate-600 hover:text-red-700 border border-slate-200 rounded-lg"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {(activeTab === 'mascotas' || activeTab === 'citas' || activeTab === 'usuarios') && (
+              <GestionClinica key={`${sujeto}:${user.role}:${activeTab}`} vista={activeTab} role={user.role} token={token} />
             )}
 
-            {/* VISTA 2: CITAS MÉDICAS */}
-            {activeTab === 'citas' && (
-              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto shadow-sm">
-                <table className="w-full text-left text-sm text-slate-700">
-                  <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
-                    <tr>
-                      <th className="p-4">ID</th>
-                      <th className="p-4">Mascota</th>
-                      <th className="p-4">Propietario</th>
-                      <th className="p-4">Fecha</th>
-                      <th className="p-4">Hora</th>
-                      <th className="p-4">Motivo</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {citas.map((c) => (
-                      <tr key={c.id} className="hover:bg-teal-50/40">
-                        <td className="p-4 font-mono text-xs text-slate-500">#{c.id}</td>
-                        <td className="p-4 font-bold text-slate-900 capitalize">{c.mascota}</td>
-                        <td className="p-4">{c.propietario}</td>
-                        <td className="p-4 text-teal-700">{c.fecha}</td>
-                        <td className="p-4">{c.hora}</td>
-                        <td className="p-4 text-slate-600">{c.motivo}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
+            {activeTab === 'perfil' && <Perfil key={sujeto} token={token} role={user.role} onNombre={nombre => { if (sesion.current === sujeto) setNombrePerfil({ sujeto, nombre }); }} />}
             {/* VISTA 3: PRODUCTOS */}
             {activeTab === 'productos' && user.role === 'cliente' && (
               <section className="vet-catalog" aria-label="Catálogo de productos">
@@ -658,122 +544,23 @@ export default function App() {
               </div>
             )}
 
-            {/* VISTA 5: USUARIOS */}
-            {activeTab === 'usuarios' && user.role === 'editor' && (
-              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto shadow-sm">
-                <table className="w-full text-left text-sm text-slate-700">
-                  <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
-                    <tr>
-                      <th className="p-4">ID</th>
-                      <th className="p-4">Nombre Usuario</th>
-                      <th className="p-4">Correo</th>
-                      <th className="p-4">Rol Asignado</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {usuariosBD.map((u) => (
-                      <tr key={u.id} className="hover:bg-teal-50/40">
-                        <td className="p-4 font-mono text-xs text-slate-500">#{u.id}</td>
-                        <td className="p-4 font-bold text-slate-900">{u.nombre}</td>
-                        <td className="p-4 text-teal-700">{u.email}</td>
-                        <td className="p-4">
-                          <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-purple-500/20 text-purple-800 border border-purple-500/30 uppercase">
-                            {u.rol}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </>
         )}
       </main>
 
       {/* MODAL REGISTRAR MASCOTA / PRODUCTO */}
-      {showModal && (
+      {showModal && activeTab === 'productos' && user.role !== 'cliente' && (
         <div className="vet-overlay fixed inset-0 bg-slate-900/40 flex items-center justify-center p-4 z-50">
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 max-w-md w-full shadow-2xl">
             <div className="flex justify-between items-center mb-4 border-b border-slate-200 pb-3">
               <h3 className="text-lg font-bold text-slate-900">
-                {activeTab === 'mascotas' ? 'Registrar nueva mascota' : 'Nuevo Producto'}
+                Nuevo Producto
               </h3>
               <button onClick={() => setShowModal(false)} className="text-slate-600 hover:text-slate-900">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {activeTab === 'mascotas' ? (
-              <form onSubmit={handleAddMascota} className="space-y-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Nombre</label>
-                  <input
-                    type="text"
-                    required
-                    value={mNombre}
-                    onChange={(e) => setMNombre(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Especie</label>
-                  <input
-                    type="text"
-                    required
-                    value={mEspecie}
-                    onChange={(e) => setMEspecie(e.target.value)}
-                    placeholder="Perro, Gato..."
-                    className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Raza</label>
-                  <input
-                    type="text"
-                    required
-                    value={mRaza}
-                    onChange={(e) => setMRaza(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Edad (años)</label>
-                  <input
-                    type="number"
-                    required
-                    value={mEdad}
-                    onChange={(e) => setMEdad(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Propietario</label>
-                  <input
-                    type="text"
-                    required
-                    value={mPropietario}
-                    onChange={(e) => setMPropietario(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                  />
-                </div>
-                <div className="pt-2 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowModal(false)}
-                    className="w-1/2 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded-lg text-sm font-semibold"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    className="w-1/2 bg-teal-700 hover:bg-teal-800 text-white py-2 rounded-lg text-sm font-semibold"
-                  >
-                    añadir
-                  </button>
-                </div>
-              </form>
-            ) : (
               <form onSubmit={handleAddProducto} className="space-y-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Nombre Producto</label>
@@ -830,7 +617,6 @@ export default function App() {
                   </button>
                 </div>
               </form>
-            )}
           </div>
         </div>
       )}

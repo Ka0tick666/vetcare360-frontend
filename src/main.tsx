@@ -10,7 +10,7 @@ const cognitoAuthConfig = {
   client_id: import.meta.env.VITE_COGNITO_CLIENT_ID,
   redirect_uri: window.location.origin + '/',
   response_type: 'code',
-  scope: 'openid email profile',
+  scope: 'openid email profile phone aws.cognito.signin.user.admin',
 
   onSigninCallback: () => {
     window.history.replaceState(

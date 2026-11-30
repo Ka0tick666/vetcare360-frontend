@@ -1,4 +1,4 @@
- .vet-shell { display:grid; grid-template-columns: 240px minmax(0,1fr); grid-template-rows: auto 1fr; min-height:100vh; background:#f5f8f7; }
+.vet-shell { display:grid; grid-template-columns: 240px minmax(0,1fr); grid-template-rows: auto 1fr; min-height:100vh; background:#f5f8f7; }
 .vet-header { grid-column:1/-1; flex-wrap:wrap; gap:16px; background:white; }
 .vet-nav { flex-direction:column; padding:24px 14px; gap:8px; border-right:1px solid #e2e8f0; border-bottom:0; align-items:stretch; }
 .vet-nav button { border:0; border-radius:10px; text-align:left; white-space:normal; }
@@ -27,3 +27,6 @@
 .vet-main table { min-width:620px; } .vet-main th { letter-spacing:.04em; font-weight:600; }
 @media(max-width:800px) { .vet-shell { display:flex; flex-direction:column; } .vet-nav { flex-direction:row; overflow-x:auto; padding:10px 14px; border-right:0; border-bottom:1px solid #e2e8f0; } .vet-nav button { flex-shrink:0; } .vet-main { padding:16px; } .vet-header { padding:14px; } .vet-intro { padding:20px; } .vet-intro-icon { width:40px;height:40px; } }
 @media(max-width:480px) { .vet-main > div.flex { flex-wrap:wrap; gap:12px; } .vet-header > div { flex-wrap:wrap; } .vet-intro-icon { display:none; } }
+.vet-profile { max-width: 680px; }
+.vet-profile input { margin-top: 6px; }
+.vet-profile input[readonly] { background: #f5f8f7; }

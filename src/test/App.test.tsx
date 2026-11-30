@@ -107,7 +107,7 @@ describe('VetCare360 - Autenticación y roles', () => {
 
     expect(
       screen.getByRole('button', {
-        name: /iniciar sesión con cognito/i
+        name: /^iniciar sesión$/i
       })
     ).toBeInTheDocument();
 
@@ -119,7 +119,7 @@ describe('VetCare360 - Autenticación y roles', () => {
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: /iniciar sesión con cognito/i
+        name: /^iniciar sesión$/i
       })
     );
 
