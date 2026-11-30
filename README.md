@@ -1,81 +1,123 @@
-# 💻 VetCare 360 - Single Page Application Frontend (React + TypeScript)
+# VetCare360 — Frontend
 
-## 📌 Contexto General del Proyecto
+Aplicación web académica de gestión veterinaria y venta de productos, desarrollada para Desarrollo Cloud Native I, Duoc UC.
 
-VetCare 360 es una solución web integral para la gestión de clínicas veterinarias. Permite la interacción diferenciada según el perfil del usuario (Administrador, Veterinario y Cliente). Ofrece una interfaz moderna y reactiva, combinando persistencia directa en la nube y un flujo de backend desacoplado bajo una arquitectura Serverless.
+**Producción:** [VetCare360 en Vercel](https://vetcare360-frontend-zeta.vercel.app)
 
----
+## Descripción
 
-## 🛠️ Tecnologías Utilizadas
+La aplicación ofrece interfaces diferenciadas para administrador, veterinario y cliente. Las operaciones de negocio se realizan exclusivamente mediante Amazon API Gateway, que integra la API REST Spring Boot desplegada en EC2. Los pagos son simulados y no involucran dinero real.
 
-- **Framework & Tooling:** React 18 + TypeScript + Vite
-- **Diseño & Estilos:** Tailwind CSS, Lucide React (Iconografía)
-- **Autenticación & Seguridad:** AWS Cognito (`us-east-1`)
-- **Backend & Integración Serverless:** AWS API Gateway + AWS Lambda (Node.js)
-- **Base de Datos & Persistencia:** Supabase (PostgreSQL) con API REST y JWT de acceso
-- **Hosting / Despliegue Continuo:** Vercel (CI/CD sincronizado con GitHub)
+## Tecnologías
 
----
+| Tecnología | Responsabilidad |
+|---|---|
+| React, TypeScript y Vite | Interfaz SPA y compilación |
+| CSS | Estilos de la aplicación |
+| Amazon Cognito y OIDC | Autenticación y sesión |
+| Amazon API Gateway | Acceso a la API de negocio |
+| Vercel | Alojamiento y despliegue continuo |
+| Vitest | Pruebas automatizadas |
 
-## ☁️ Arquitectura Serverless y Flujo de Datos
+## Arquitectura
 
-El sistema implementa un patrón desacoplado para el procesamiento seguro de acciones y órdenes en la plataforma.
+![C3 — Componentes del frontend](docs/C3-frontend.svg)
 
-<img width="1150" height="769" alt="image" src="https://github.com/user-attachments/assets/a0d0503a-353a-4ce5-b2d6-4e3d98b6c5b8" />
+El servicio `src/services/api.ts` centraliza las solicitudes HTTP mediante `VITE_API_URL`. La aplicación utiliza tokens de acceso de Cognito en la cabecera `Authorization: Bearer <token>` para las operaciones protegidas. API Gateway valida el JWT y Spring Security aplica los permisos y las restricciones de propiedad de los datos.
 
-### 🔄 Flujo de Transmisión de Datos Paso a Paso:
+Las operaciones de identidad, como cambiar la contraseña y verificar el teléfono, utilizan Cognito directamente mediante HTTPS. No constituyen llamadas directas al backend de negocio. El frontend no accede directamente a EC2, Supabase, Kafka ni DynamoDB.
 
-1. **Acción del Usuario y Autenticación:**  
-   Al interactuar con la interfaz (por ejemplo, al hacer clic en un botón para enviar una solicitud, registrar información o procesar una orden), la aplicación empaqueta los datos y adjunta el `IdToken` (JWT) emitido por **AWS Cognito** en la cabecera `Authorization: Bearer <TOKEN>`.
+## Funcionalidades por perfil
 
-2. **Recepción y Validación en AWS API Gateway:**  
-   La petición HTTP se envía hacia el endpoint expuesto en **AWS API Gateway**. El **Cognito Authorizer** valida la firma y vigencia del token. Si la solicitud es autorizada, el API Gateway delega el evento e invoca automáticamente la función **AWS Lambda**.
+| Funcionalidad | Administrador | Veterinario | Cliente |
+|---|---|---|---|
+| Perfil propio | Sí | Sí | Sí |
+| Consulta de usuarios | Sí | Clientes | No |
+| Consulta y edición de mascotas | Todas | Todas | Propias |
+| Eliminación de mascotas | Sí, sujeto a restricciones | No | No |
+| Gestión de citas | Todas | Todas | Propias, con permisos limitados |
+| Confirmación y finalización de citas | Sí | Sí | No |
+| Consulta de productos | Sí | Sí | Sí |
+| Creación y edición de productos | Sí | Sí | No |
+| Eliminación de productos | Sí | No | No |
+| Carrito, compra e historial propio | No | No | Sí |
 
-3. **Procesamiento en AWS Lambda:**  
-   La función **AWS Lambda** procesa el *payload* recibido, ejecuta la lógica de negocio requerida y se conecta de forma segura con la API REST de **Supabase** utilizando credenciales protegidas en sus variables de entorno.
+Los controles de interfaz no sustituyen la autorización del servidor. La eliminación de mascotas vinculadas a citas está restringida por integridad referencial.
 
-4. **Persistencia y Respuesta:**  
-   La Lambda realiza la escritura/actualización en la base de datos PostgreSQL, genera los registros de auditoría/informes correspondientes y retorna una respuesta `200 OK` (con cabeceras CORS). El frontend recibe la confirmación y actualiza la interfaz de usuario en tiempo real.
+## Flujo de compra
 
----
+1. El cliente selecciona productos y confirma su compra.
+2. React envía la solicitud autenticada a API Gateway.
+3. Spring Boot registra la compra pendiente y su evento Outbox en Supabase.
+4. El publicador Outbox envía el evento al tópico `compras` de Kafka.
+5. Los consumidores invocan las Lambdas de validación de inventario y procesamiento de pago simulado. Las funciones SQL gestionan los cambios de estado, stock y boleta.
+6. Un consumidor independiente registra los eventos mediante una Lambda en DynamoDB.
+7. El cliente consulta el estado y el historial mediante la API.
 
-## 🔍 Módulos e Integración de la Aplicación
+Los cambios de inventario realizados por personal autorizado también pueden generar informes y notificaciones mediante SNS, SQS y Lambda.
 
-### 1. Control de Acceso Basado en Roles (RBAC) y Sesión
+## Estructura del código
 
-- **Vista Administrador (`admin@test.com`):** Acceso total para crear, editar y eliminar registros en todas las tablas, incluyendo la pestaña exclusiva de *Cuentas Registradas*.
-- **Vista Veterinario (`editor@test.com`):** Gestión de mascotas, visualización de citas médicas y modificación/actualización de stock e inventario.
-- **Vista Cliente (`viewer@test.com`):** Consulta del catálogo, uso del Carrito de Compras interactivo, descuento de stock y consulta de Boletas Electrónicas.
+| Archivo o directorio | Responsabilidad |
+|---|---|
+| `src/main.tsx` | Inicialización y configuración OIDC |
+| `src/App.tsx` | Componente principal |
+| `src/GestionClinica.tsx` | Gestión clínica |
+| `src/Perfil.tsx` | Perfil y seguridad de la cuenta |
+| `src/services/api.ts` | Cliente HTTP centralizado |
+| `src/components/Sidebar.tsx` | Componente de menú lateral |
+| `src/pages/` | Componentes de páginas Dashboard, Citas y Mascotas |
+| `src/test/` | Pruebas automatizadas |
+| `docs/` | Diagrama C3 |
 
-### 2. Módulos y Tablas Sincronizadas
+La presencia de archivos de páginas y menú no implica que todos estén activos en el flujo actual; sus relaciones deben contrastarse con los imports.
 
-- **Mascotas (`public.mascotas`):** Registro y consulta de ficha clínica de animales inscritos.
-- **Citas Médicas (`public.citas`):** Cronograma y agenda de atenciones veterinarias.
-- **Productos e Inventario (`public.products`):** Control de catálogo, stock y precios.
-- **Carrito & Boletas (`public.boletas`):** Procesamiento de órdenes de compra con cálculo de total, actualización dinámica de inventario e inserción de boletas en formato JSON.
-- **Cuentas Registradas (`public.usuarios`):** Panel exclusivo de administración para la auditoría de accesos.
+## Ejecución local
 
----
+Requisitos: Node.js y npm compatibles con las dependencias del proyecto.
 
-## 👥 Perfiles y Credenciales de Prueba
+```bash
+npm ci
+```
 
-| Perfil | Correo Electrónico | Permisos |
-| :--- | :--- | :--- |
-| **Administrador** | `admin@test.com` | Control total (CRUD) + Menú exclusivo de Usuarios. |
-| **Veterinario** | `editor@test.com` | Crear mascotas/productos y editar stock/precios. |
-| **Cliente** | `viewer@test.com` | Navegación, uso de Carrito, pago de boletas y consulta de historial. |
+Crear un archivo `.env.local` en la raíz con la configuración del entorno autorizado:
 
----
+```dotenv
+VITE_API_URL=https://efbioakfzb.execute-api.us-east-1.amazonaws.com
+VITE_COGNITO_AUTHORITY=<issuer-del-user-pool>
+VITE_COGNITO_CLIENT_ID=<app-client-id>
+VITE_COGNITO_DOMAIN=<dominio-https-de-cognito>
+```
 
-## 🧪 Pruebas de Interfaz y Persistencia
+Sustituir los marcadores por los valores correspondientes. Las variables `VITE_` son visibles en el navegador: nunca incluir secretos, contraseñas, claves privadas ni credenciales de bases de datos. Configurar las URLs de retorno y cierre de sesión de Cognito para el entorno utilizado y verificar CORS.
 
-- **Autenticación Cliente:** `viewer@test.com` agrega productos al carrito, procesa la orden de pago, descuenta unidades de la tabla `products` y genera un registro persistente en `boletas`.
-- **Autenticación Veterinario:** `editor@test.com` accede como `usuario_veterinario`, permitiendo registrar nuevas fichas y modificar el inventario.
-- **Autenticación Admin:** `admin@test.com` habilita la eliminación de registros y la auditoría de la tabla `usuarios`.
-- **Persistencia en la Nube:** Las solicitudes canalizadas a través del API Gateway y Lambda garantizan integridad de datos, reflejándose en tiempo real en Supabase con respuestas HTTP 200, 201 y 204.
+```bash
+npm run dev
+npm test -- --run
+npm run build
+```
 
----
+En PowerShell puede utilizarse `npm.cmd` si la política de ejecución impide usar `npm`.
 
-## 🌐 Producción
+## Despliegue y evidencias
 
-- **URL Desplegada en Vercel:** [vetcare360-frontend-b2ze.vercel.app](https://vetcare360-frontend-b2ze.vercel.app)
+Vercel está conectado al repositorio GitHub. La configuración de producción utiliza la URL de API Gateway; las variables se administran en Vercel. El proyecto se compila con `npm run build` y utiliza `dist` como salida de Vite.
+
+Resultados registrados en la revisión funcional anterior:
+
+- Commit funcional: `faa5d11`.
+- Pruebas automatizadas: 14 aprobadas de 14, en 5 archivos de pruebas.
+- Compilación de producción exitosa.
+- Despliegue de producción en Vercel en estado Ready.
+- Verificación manual de las interfaces por rol y consulta del historial de compras.
+
+Estos resultados corresponden a pruebas previas, no a una nueva ejecución. No se garantiza cobertura exhaustiva, rendimiento bajo carga ni disponibilidad permanente del entorno académico.
+
+## Repositorios relacionados
+
+- [Backend y documentación general](https://github.com/Ka0tick666/vetcare360-backend)
+- [Lambdas](https://github.com/Ka0tick666/vetcare360-lambdas)
+- [Consumers](https://github.com/Ka0tick666/vetcare360-consumers)
+- [Diagrama C3 del frontend](docs/C3-frontend.svg)
+
+La documentación general, los requerimientos, los casos de uso, los flujos, las evidencias y el C2 se mantienen en el repositorio del backend.
