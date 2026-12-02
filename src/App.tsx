@@ -1,6 +1,7 @@
 import './App.css';
 import Perfil from './Perfil';
 import GestionClinica from './GestionClinica';
+import DashboardCliente from './DashboardCliente';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { 
@@ -68,7 +69,7 @@ export default function App() {
   }, [auth.isAuthenticated, auth.user]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'mascotas' | 'citas' | 'productos' | 'usuarios' | 'boletas' | 'perfil'>('productos');
+  const [activeTab, setActiveTab] = useState<'mascotas' | 'citas' | 'productos' | 'usuarios' | 'boletas' | 'perfil' | 'resumen'>('productos');
 
   // Listas de datos
   const [productos, setProductos] = useState<Producto[]>([]);
@@ -353,6 +354,14 @@ export default function App() {
 
       {/* Navegación por Pestañas */}
       <nav aria-label="Navegación principal" className="vet-nav bg-white border-b border-slate-200 px-6 flex gap-2 overflow-x-auto">
+        {user.role === 'cliente' && (
+          <button
+            onClick={() => setActiveTab('resumen')}
+            className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 ${activeTab === 'resumen' ? 'border-emerald-500 text-teal-700' : 'border-transparent text-slate-600'}`}
+          >
+            <PawPrint className="w-4 h-4" /> Mi resumen
+          </button>
+        )}
         <button
           onClick={() => setActiveTab('mascotas')}
           className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
@@ -436,7 +445,7 @@ export default function App() {
 
         <section className="vet-intro">
           <div><p className="vet-eyebrow">VETCARE 360 / {user.role === 'cliente' ? 'MI ESPACIO' : 'GESTIÓN CLÍNICA'}</p>
-          <h2>{activeTab === 'productos' ? (user.role === 'cliente' ? 'Todo para tu mascota' : 'Inventario de productos') : activeTab === 'boletas' ? 'Mis compras' : activeTab === 'mascotas' ? 'Mascotas' : activeTab === 'citas' ? 'Citas médicas' : activeTab === 'perfil' ? 'Mi perfil' : 'Usuarios'}</h2>
+          <h2>{activeTab === 'resumen' ? 'Mi resumen' : activeTab === 'productos' ? (user.role === 'cliente' ? 'Todo para tu mascota' : 'Inventario de productos') : activeTab === 'boletas' ? 'Mis compras' : activeTab === 'mascotas' ? 'Mascotas' : activeTab === 'citas' ? 'Citas médicas' : activeTab === 'perfil' ? 'Mi perfil' : 'Usuarios'}</h2>
           <p>{activeTab === 'productos' ? (user.role === 'cliente' ? 'Encuentra productos para el cuidado y bienestar de tu mascota.' : 'Administra el catálogo, los precios y las existencias.') : 'Consulta la información disponible en tu cuenta.'}</p></div>
           <PawPrint aria-hidden="true" className="vet-intro-icon" />
         </section>
@@ -450,6 +459,10 @@ export default function App() {
           <>
             {(activeTab === 'mascotas' || activeTab === 'citas' || activeTab === 'usuarios') && (
               <GestionClinica key={`${sujeto}:${user.role}:${activeTab}`} vista={activeTab} role={user.role} token={token} />
+            )}
+
+            {activeTab === 'resumen' && user.role === 'cliente' && (
+              <DashboardCliente key={sujeto} token={token} />
             )}
 
             {activeTab === 'perfil' && <Perfil key={sujeto} token={token} role={user.role} onNombre={nombre => { if (sesion.current === sujeto) setNombrePerfil({ sujeto, nombre }); }} />}

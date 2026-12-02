@@ -45,3 +45,14 @@ export const obtenerCompra = (id: string, token: string) => apiRequest<CompraRes
 export interface PerfilAPI { nombre: string; email: string; telefono: string; telefonoVerificado: boolean; verificacionPendiente: boolean }
 export const obtenerPerfil = (token: string) => apiRequest<PerfilAPI>('/api/perfil', token);
 export const actualizarPerfil = (datos: { nombre: string; telefono: string }, token: string) => apiRequest<PerfilAPI>('/api/perfil', token, json('PUT', datos));
+export interface ClienteDashboardResponse {
+  mascotas: MascotaAPI[];
+  citas: CitaAPI[];
+  compras: CompraResponse[];
+}
+
+export const obtenerDashboardCliente = (token: string) =>
+  apiRequest<ClienteDashboardResponse>(
+    '/api/bff/cliente/dashboard',
+    token
+  );
