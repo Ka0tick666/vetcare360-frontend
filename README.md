@@ -27,10 +27,15 @@ El servicio `src/services/api.ts` centraliza las solicitudes HTTP mediante `VITE
 
 Las operaciones de identidad, como cambiar la contraseña y verificar el teléfono, utilizan Cognito directamente mediante HTTPS. No constituyen llamadas directas al backend de negocio. El frontend no accede directamente a EC2, Supabase, Kafka ni DynamoDB.
 
+## Backend for Frontend (BFF)
+
+`DashboardCliente.tsx` consume `GET /api/bff/cliente/dashboard` mediante `services/api.ts` y API Gateway. El módulo BFF interno de Spring Boot agrupa mascotas, citas y compras del cliente autenticado. Las demás operaciones mantienen sus peticiones independientes.
+
 ## Funcionalidades por perfil
 
 | Funcionalidad | Administrador | Veterinario | Cliente |
 |---|---|---|---|
+| Mi resumen (BFF) | No | No | Sí |
 | Perfil propio | Sí | Sí | Sí |
 | Consulta de usuarios | Sí | Clientes | No |
 | Consulta y edición de mascotas | Todas | Todas | Propias |
@@ -63,6 +68,7 @@ Los cambios de inventario realizados por personal autorizado también pueden gen
 | `src/main.tsx` | Inicialización y configuración OIDC |
 | `src/App.tsx` | Componente principal |
 | `src/GestionClinica.tsx` | Gestión clínica |
+| `src/DashboardCliente.tsx` | Resumen agrupado del cliente |
 | `src/Perfil.tsx` | Perfil y seguridad de la cuenta |
 | `src/services/api.ts` | Cliente HTTP centralizado |
 | `src/components/Sidebar.tsx` | Componente de menú lateral |
@@ -103,11 +109,13 @@ En PowerShell puede utilizarse `npm.cmd` si la política de ejecución impide us
 
 Vercel está conectado al repositorio GitHub. La configuración de producción utiliza la URL de API Gateway; las variables se administran en Vercel. El proyecto se compila con `npm run build` y utiliza `dist` como salida de Vite.
 
-Resultados registrados en la revisión funcional anterior:
+Resultados registrados en la revisión del BFF (2 de diciembre de 2026):
 
-- Commit funcional: `faa5d11`.
+- Commit funcional: `7d241fd`.
 - Pruebas automatizadas: 14 aprobadas de 14, en 5 archivos de pruebas.
 - Compilación de producción exitosa.
+- npm audit: 0 vulnerabilidades detectadas tras actualizar React Router a 7.18.7.
+- BFF HTTP 200 en producción; dos clientes con datos distintos; resumen oculto para Admin y Veterinario.
 - Despliegue de producción en Vercel en estado Ready.
 - Verificación manual de las interfaces por rol y consulta del historial de compras.
 
